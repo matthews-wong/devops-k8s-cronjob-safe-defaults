@@ -1,0 +1,63 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-prune
+  namespace: nightly
+  labels:
+    app.kubernetes.io/name: db-prune
+    app.kubernetes.io/instance: db-prune
+    app.kubernetes.io/version: "3.20.3"
+    app.kubernetes.io/component: batch
+    app.kubernetes.io/part-of: cronjob-safe-defaults
+spec:
+  schedule: "15 2 * * *"
+  timeZone: Etc/UTC
+  # A slow run must not stack a second one on top of it.
+  concurrencyPolicy: Forbid
+  # Skip a run that could not start within 10 minutes instead of firing late.
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  suspend: false
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: db-prune
+        app.kubernetes.io/part-of: cronjob-safe-defaults
+    spec:
+      # Kill a hung run well before the next 24h tick.
+      activeDeadlineSeconds: 3600
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: db-prune
+            app.kubernetes.io/part-of: cronjob-safe-defaults
+        spec:
+          serviceAccountName: db-prune
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: prune
+              image: docker.io/library/alpine:3.20.3
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c", "echo pruning expired rows && sleep 5"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  cpu: 200m
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
