@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nightly
+  labels:
+    app.kubernetes.io/name: nightly
+    app.kubernetes.io/part-of: cronjob-safe-defaults
+    pod-security.kubernetes.io/enforce: restricted
